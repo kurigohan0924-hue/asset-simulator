@@ -1,0 +1,985 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="卒業論文「金利のある世界における若年の資産形成」のモンテカルロ・シミュレーション（1万通り）">
+<title>資産形成シミュレーター</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@500;700&family=IBM+Plex+Mono:wght@400;600&display=swap">
+<style>
+:root{
+  --ground:#f6f7f6; --surface:#fff; --surface-2:#edf1f0; --inset:#e3e9e7;
+  --ink:#151c1e; --ink-2:#4b5a57; --ink-3:#7b8a86; --line:#d6dedb;
+  --accent:#14675f; --accent-2:#2a8d82; --accent-soft:#d3e5e2;
+  --miss:#a3452c; --miss-soft:#f0dad2;
+  --shadow:0 1px 2px rgba(20,40,38,.06),0 8px 24px -16px rgba(20,40,38,.3);
+  --mono:"IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
+  --disp:"Zen Kaku Gothic New","Hiragino Kaku Gothic ProN","Yu Gothic",sans-serif;
+  --body:"Hiragino Kaku Gothic ProN","Hiragino Sans","Yu Gothic","Noto Sans JP",sans-serif;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --ground:#101517; --surface:#182023; --surface-2:#1e282b; --inset:#141c1e;
+  --ink:#e7edeb; --ink-2:#a2b1ae; --ink-3:#72817d; --line:#2a3538;
+  --accent:#4fb5a8; --accent-2:#6fcabe; --accent-soft:#1d3a37;
+  --miss:#e07f66; --miss-soft:#3a231d;
+  --shadow:0 1px 2px rgba(0,0,0,.4),0 8px 24px -16px rgba(0,0,0,.8);
+}}
+:root[data-theme="dark"]{
+  --ground:#101517; --surface:#182023; --surface-2:#1e282b; --inset:#141c1e;
+  --ink:#e7edeb; --ink-2:#a2b1ae; --ink-3:#72817d; --line:#2a3538;
+  --accent:#4fb5a8; --accent-2:#6fcabe; --accent-soft:#1d3a37;
+  --miss:#e07f66; --miss-soft:#3a231d;
+  --shadow:0 1px 2px rgba(0,0,0,.4),0 8px 24px -16px rgba(0,0,0,.8);
+}
+*{box-sizing:border-box}
+body{background:var(--ground);color:var(--ink);font-family:var(--body);
+  font-size:15px;line-height:1.7;-webkit-font-smoothing:antialiased}
+.wrap{max-width:1180px;margin:0 auto;padding-inline:16px;padding-block:28px 56px}
+h1,h2,h3{font-family:var(--disp);text-wrap:balance;margin:0}
+.masthead{border-bottom:2px solid var(--ink);padding-bottom:14px;margin-bottom:8px;
+  display:flex;flex-wrap:wrap;gap:10px 18px;align-items:baseline;justify-content:space-between}
+h1{font-size:clamp(21px,3.4vw,27px);font-weight:700;letter-spacing:.01em}
+.masthead p{margin:0;color:var(--ink-2);font-size:12.5px;max-width:52ch}
+.rule{font-family:var(--mono);font-size:11px;letter-spacing:.14em;text-transform:uppercase;
+  color:var(--ink-3)}
+.grid{display:grid;grid-template-columns:320px minmax(0,1fr);gap:22px;margin-top:22px;align-items:start}
+@media (max-width:860px){.grid{grid-template-columns:1fr}}
+
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:4px;
+  padding:18px 18px 20px;box-shadow:var(--shadow)}
+.panel + .panel{margin-top:16px}
+.panel h2{font-size:13px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;
+  color:var(--ink-2);padding-bottom:8px;border-bottom:1px solid var(--line);margin-bottom:14px}
+.field{display:grid;gap:5px;margin-bottom:13px}
+.field:last-child{margin-bottom:0}
+label{font-size:12.5px;color:var(--ink-2);display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+label b{font-family:var(--mono);font-weight:600;font-size:13px;color:var(--ink);
+  font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;accent-color:var(--accent);margin:0;height:20px}
+select,input[type=number]{width:100%;padding:7px 9px;border:1px solid var(--line);border-radius:3px;
+  background:var(--inset);color:var(--ink);font-family:var(--body);font-size:13.5px}
+input[type=number]{font-family:var(--mono);font-variant-numeric:tabular-nums}
+select:focus-visible,input:focus-visible,button:focus-visible{outline:2px solid var(--accent-2);outline-offset:2px}
+.check{display:flex;gap:8px;align-items:center;font-size:13px;color:var(--ink-2);cursor:pointer}
+.check input{accent-color:var(--accent);width:15px;height:15px}
+button{font-family:var(--disp);font-weight:500;cursor:pointer;border-radius:3px;
+  border:1px solid var(--accent);background:var(--accent);color:#fff;padding:9px 14px;font-size:13.5px;width:100%}
+:root[data-theme="dark"] button,:root:not([data-theme="light"]) button{color:#0c1416}
+@media (prefers-color-scheme:light){:root:not([data-theme="dark"]) button{color:#fff}}
+button.ghost{background:transparent;color:var(--accent)!important;margin-top:8px}
+.note{font-size:12px;color:var(--ink-3);line-height:1.75;margin:8px 0 0}
+.note b{color:var(--ink-2);font-weight:600}
+details.help{margin-top:6px}
+details.help summary{font-size:12.5px;color:var(--accent);cursor:pointer}
+
+button:hover{filter:brightness(1.07)}
+
+.verdict{background:var(--surface);border:1px solid var(--line);border-radius:4px;
+  box-shadow:var(--shadow);padding:20px;display:grid;grid-template-columns:auto minmax(0,1fr);
+  gap:22px;align-items:center}
+@media (max-width:620px){.verdict{grid-template-columns:1fr}}
+.dots{display:grid;grid-template-columns:repeat(10,11px);gap:3px;width:max-content}
+.dots i{width:11px;height:11px;border-radius:1.5px;background:var(--accent-soft);display:block}
+.dots i.m{background:var(--miss)}
+.big{font-family:var(--mono);font-weight:600;font-size:clamp(34px,7vw,50px);line-height:1;
+  color:var(--miss);font-variant-numeric:tabular-nums}
+.verdict h2{font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--ink-3);margin-bottom:6px}
+.verdict p{margin:8px 0 0;color:var(--ink-2);font-size:13.5px}
+
+.curvegrid{display:grid;grid-template-columns:auto 1fr auto 1fr;gap:6px 8px;align-items:center;margin-top:6px}
+.curvegrid span{font-size:12px;color:var(--ink-3)}
+.kv{display:grid;grid-template-columns:minmax(0,1fr) 120px;gap:8px 10px;align-items:center;margin:8px 0 10px}
+.kv span{font-size:12.5px;color:var(--ink-2);line-height:1.4}
+.kv input{width:100%;padding:7px 9px;font-size:14px;text-align:right}
+.pair{display:grid;grid-template-columns:minmax(0,1fr) 100px;gap:10px;align-items:center}
+.pair input[type=number]{padding:6px 8px;font-size:14px;text-align:right}
+.curvegrid input{width:100%;padding:5px 7px;border:1px solid var(--line);border-radius:6px;font:inherit}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(138px,1fr));gap:1px;
+  background:var(--line);border:1px solid var(--line);border-radius:4px;overflow:hidden;margin-top:16px}
+.stat{background:var(--surface);padding:12px 14px}
+.stat span{display:block;font-size:11.5px;color:var(--ink-3);letter-spacing:.04em}
+.stat strong{font-family:var(--mono);font-weight:600;font-size:19px;font-variant-numeric:tabular-nums;
+  display:block;margin-top:3px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:4px;
+  box-shadow:var(--shadow);padding:18px;margin-top:16px}
+.card h2{font-size:13px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;
+  color:var(--ink-2);margin-bottom:4px}
+.card .sub{color:var(--ink-3);font-size:12px;margin:0 0 14px}
+svg{display:block;width:100%;height:auto}
+.chart-scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th,td{padding:7px 9px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+thead th{font-size:11px;letter-spacing:.06em;color:var(--ink-3);font-weight:500;
+  border-bottom:1px solid var(--ink-3)}
+tbody td{font-family:var(--mono);font-variant-numeric:tabular-nums}
+tbody td:first-child{font-family:var(--body)}
+tr.hl td{background:var(--accent-soft)}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:12px;color:var(--ink-2);margin-top:10px}
+.legend i{display:inline-block;width:11px;height:11px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+.foot{margin-top:28px;padding-top:14px;border-top:1px solid var(--line);
+  font-size:12px;color:var(--ink-3);line-height:1.8}
+.foot b{color:var(--ink-2);font-weight:500}
+.busy{opacity:.45;transition:opacity .15s}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="masthead">
+    <div>
+      <div class="rule">卒業論文 補助ツール</div>
+      <h1>資産形成シミュレーター</h1>
+    </div>
+    <p>前提を変えると、1万回のモンテカルロ試行をその場で回し直します。判定は「元本割れ」ではなく<b>目標未達確率</b>です。介護と大学の費用が賃金に連れて上がるとシナリオによる差がほとんど消えること（連動を外すと低成長の世界ほど重くなること）、そして暴落の時期がどれほど効くかを確かめてみてください。</p>
+  </div>
+
+  <div class="grid">
+    <div>
+      <div class="panel">
+        <h2>あなたの前提</h2>
+        <div class="field">
+          <label for="age">開始年齢 <b><span id="age_v">22</span> 歳</b></label>
+          <input type="range" id="age" min="20" max="55" step="1" value="22">
+        </div>
+        <div class="field">
+          <label for="inc">初年度の年収（額面） <b><span id="inc_v">350</span> 万円</b></label>
+          <input type="range" id="inc" min="200" max="900" step="10" value="350">
+        </div>
+        <div class="field">
+          <label>年収カーブ</label>
+          <select id="curve">
+            <option value="nta" selected>国税庁の年齢別平均給与にならう</option>
+            <option value="custom">自分の会社の年収予測を入れる</option>
+          </select>
+          <p class="note" id="curvenote"></p>
+        </div>
+        <div class="field" id="curvebox" style="display:none">
+          <label>年齢ごとの年収（額面・万円）。分かるところだけ埋めれば、間は補間します</label>
+          <div class="curvegrid">
+            <span>30歳</span><input type="number" id="c30" min="0" max="5000" step="10" placeholder="480">
+            <span>40歳</span><input type="number" id="c40" min="0" max="5000" step="10" placeholder="650">
+            <span>50歳</span><input type="number" id="c50" min="0" max="5000" step="10" placeholder="780">
+            <span>60歳</span><input type="number" id="c60" min="0" max="5000" step="10" placeholder="620">
+          </div>
+          <p class="note">開始年齢の年収は上の「初年度の年収」を使います。入れる金額は今日の価値（会社が公表するモデル年収など）で、経済全体の賃金上昇はシナリオ側で別に上乗せします。60歳の欄を空にすると、定年後は0.83倍に落とします。</p>
+        </div>
+        <div class="field">
+          <label for="net">開始年齢時点の手取り率 <b><span id="net_v">79.5</span>％</b></label>
+          <input type="range" id="net" min="65" max="90" step="0.5" value="79.5">
+        </div>
+        <div class="field">
+          <label for="rate">拠出率（手取りに対して） <b><span id="rate_v">11.75</span>％</b></label>
+          <input type="range" id="rate" min="0" max="40" step="0.25" value="11.75">
+          <div class="rule" id="monthly">22歳時点で月 2.33 万円</div>
+        </div>
+        <div class="field">
+          <label for="cmode">積立額の決め方</label>
+          <select id="cmode">
+            <option value="rate">率で決める（毎年、手取りの同率に打ち直す）</option>
+            <option value="3">金額を3年ごとに打ち直す</option>
+            <option value="5">金額を5年ごとに打ち直す</option>
+            <option value="10">金額を10年ごとに打ち直す</option>
+            <option value="0">最初の金額のまま据え置く</option>
+          </select>
+          <div class="rule">NISAの積立設定は金額でしか指定できません</div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h2>運用の前提</h2>
+        <div class="field">
+          <label for="port">ポートフォリオ</label>
+          <select id="port">
+            <option value="A">A　全額預金</option>
+            <option value="B">B　債券中心（内50：外50）</option>
+            <option value="C">C　GPIF型（4資産均等）</option>
+            <option value="D">D　株式型（内10：外90）</option>
+            <option value="E" selected>E　提案型（グライドパス）</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="scen">経済シナリオ（GPIF財政検証）</label>
+          <select id="scen">
+            <option value="high">高成長実現</option>
+            <option value="growth" selected>成長型経済移行・継続</option>
+            <option value="past30">過去30年投影</option>
+            <option value="zero">1人当たりゼロ成長</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>シナリオから自動的に決まる値</label>
+          <div class="rule" id="scennote"></div>
+        </div>
+        <label class="check"><input type="checkbox" id="nisa" checked> NISA（非課税）を使う</label>
+        <label class="check" style="margin-top:6px"><input type="checkbox" id="ideco">
+          NISAを使い切ったらiDeCoに回す</label>
+        <label class="check" style="margin-top:6px"><input type="checkbox" id="idecoded" checked>
+          　└ 退職所得控除を使える（外すと最悪ケース）</label>
+        <div class="rule" id="idnote" style="margin-top:6px"></div>
+      </div>
+
+      <div class="panel">
+        <h2>暴落と収入リスク</h2>
+        <label class="check"><input type="checkbox" id="fat" checked>
+          単年の暴落（裾の厚いt分布）</label>
+        <label class="check" style="margin-top:6px"><input type="checkbox" id="winters" checked>
+          冬の時代（下落が数年続く）</label>
+        <label class="check" style="margin-top:6px"><input type="checkbox" id="incrisk" checked>
+          離職・失業・転職後の賃金変動</label>
+        <div class="field" style="margin-top:12px">
+          <label for="crash">2年の冬（2007・2008年度）を起こす年齢
+            <b><span id="crash_v">なし</span></b></label>
+          <input type="range" id="crash" min="0" max="93" step="1" value="0">
+          <div class="rule">0＝強制しない。国内株▲27.97％→▲35.55％、外国株▲17.10％→▲43.21％</div>
+        </div>
+        <div class="field">
+          <label for="halt">暴落後に積立を止める年数 <b><span id="halt_v">0</span> 年</b></label>
+          <input type="range" id="halt" min="0" max="5" step="1" value="0">
+        </div>
+        <div class="field">
+          <label for="panic">暴落後に全額を預金へ移す年数 <b><span id="panic_v">0</span> 年</b></label>
+          <input type="range" id="panic" min="0" max="5" step="1" value="0">
+          <div class="rule" id="reactnote"></div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h2>目標とライフイベント</h2>
+        <div class="field">
+          <label>老後の家計（世帯の月額・今日の購買力の円）</label>
+          <div class="kv">
+            <span>生活費</span><input type="number" id="rcons" min="0" max="600000" step="1000" value="263979">
+            <span>手取りの公的年金</span><input type="number" id="rpen" min="0" max="600000" step="1000" value="282307">
+            <span>年金以外の手取り収入</span><input type="number" id="roth" min="0" max="600000" step="1000" value="22452">
+            <span>年金の受給開始年齢</span><input type="number" id="pstart" min="65" max="75" step="1" value="65">
+            <span>取り崩し期の年数</span><input type="number" id="ryears" min="5" max="40" step="1" value="22">
+            <span>介護・医療への備え（本人の分・万円）</span><input type="number" id="care" min="0" max="5000" step="10" value="542">
+            <span>本人の負担割合（％）</span><input type="number" id="share" min="0" max="100" step="0.5" value="64.5">
+            <span>住宅ローンの借入額（世帯・今日の万円）</span><input type="number" id="loan" min="0" max="20000" step="10" value="3485.6">
+          </div>
+          <label class="check"><input type="checkbox" id="wagelink" checked> 介護と大学の費用を経済全体の賃金に連動させる（論文の基準）</label>
+          <details class="help"><summary>入力のしかたと初期値の出所</summary><p class="note"><b>手取りの公的年金は、まず<a href="https://nenkin-shisan.mhlw.go.jp/" target="_blank" rel="noopener">厚生労働省「公的年金シミュレーター」</a>で自分と配偶者の見込額を出してから入れてください。</b>生年月日と働き方・年収を入れるだけで年額が出ます。二人の年額を足して12で割り、税・社会保険料として1割強を引いた額がここに入れる世帯の手取りです。初期値は論文の試算（本人223万円＋共働きの配偶者166万円）と家計調査2025年平均の65歳以上・夫婦のみ・無職世帯から組み立てた世帯の値で、年金が生活費を上回るため年金で足りない分はゼロになります。本稿は結婚後の費用を夫婦の年収の比で分け、本人の負担割合を64.5％としています（折半なら50％）。配偶者が結婚を機に仕事を離れる場合は手取りの年金233,683円・負担割合100％・介護1,084万円、生涯独身なら生活費148,445円・手取りの年金167,470円・その他10,133円・負担割合100％・介護542万円にしてください。<br>生活費は消費支出だけを入れてください。税・社会保険料は収入の側から差し引いてあるので、生活費に含めると不足額が過大になります。受給開始を繰り下げると年金は1か月あたり0.7％増えますが、受給までの空白期間は生活費の全額を自力で取り崩します。取り崩し期の年数の初期値22年は、65歳平均余命（男19.68年・女24.52年）の単純平均です。介護・医療への備えは介護期間55.0か月×月9.0万円＋一時費用47.2万円＝今日の価格で一人542万円で、介護は人手が中心のサービスであるため経済全体の実質賃金に連れて伸ばします（成長型で43年間に1.87倍）。住宅ローンは35歳に借入額（今日の価格を物価で伸ばした額）を35年の元利均等で借り、金利は物価上昇率＋1.83％とし、65歳時点の残り（70歳完済）に負担割合を掛けて目標に加えます。本人の老齢厚生年金（138万円）は、試行ごとの生涯の年収に比例させて増減させます。</p></details>
+          <div class="rule" id="goalnote"></div>
+        </div>
+        <div class="field">
+          <label for="elas">老後の生活水準を所得にどこまで合わせるか <b><span id="elas_v">1.00</span></b></label>
+          <input type="range" id="elas" min="0" max="1" step="0.05" value="0">
+          <p class="note" id="elasnote"></p>
+        </div>
+        <div class="field">
+          <label for="emg">緊急予備資金（預金で確保） <b><span id="emg_v">140</span> 万円</b></label>
+          <input type="range" id="emg" min="0" max="400" step="10" value="140">
+        </div>
+        <label class="check" style="margin-bottom:10px"><input type="checkbox" id="ev" checked> 途中でライフイベント費用を取り崩す</label>
+        <div id="evbox">
+          <div class="field">
+            <label for="ev1">30歳・結婚（本人負担） <b><span id="ev1_v">107.25</span> 万円</b></label>
+            <div class="pair"><input type="range" id="ev1" min="0" max="400" step="any" value="107.25"><input type="number" id="ev1n" min="0" max="400" step="any" value="107.25" aria-label="金額（万円）"></div>
+          </div>
+          <div class="field">
+            <label for="ev2">35歳・住宅頭金（本人負担） <b><span id="ev2_v">276.45</span> 万円</b></label>
+            <div class="pair"><input type="range" id="ev2" min="0" max="1500" step="any" value="276.45"><input type="number" id="ev2n" min="0" max="1500" step="any" value="276.45" aria-label="金額（万円）"></div>
+          </div>
+          <div class="field">
+            <label for="ev3">大学費用（子1人・本人負担・今日の価格） <b><span id="ev3_v">438.85</span> 万円</b></label>
+            <div class="pair"><input type="range" id="ev3" min="0" max="1500" step="any" value="438.85"><input type="number" id="ev3n" min="0" max="1500" step="any" value="438.85" aria-label="金額（万円）"></div>
+          </div>
+          <div class="field">
+            <label for="kids">子どもの数（31歳・33歳で誕生、大学は49〜52歳・51〜54歳）</label>
+            <select id="kids"><option value="0">0人</option><option value="1">1人</option><option value="2" selected>2人</option></select>
+          </div>
+        </div>
+        <button id="solve" class="ghost">達成確率80％に必要な拠出率を求める</button>
+      </div>
+
+      <div class="panel">
+        <h2>65歳以降の取り崩し</h2>
+        <div class="field">
+          <label for="rule">取り崩し方</label>
+          <select id="rule">
+            <option value="定額">定額（毎年、必要額を取り崩す）</option>
+            <option value="期間指定">期間指定（残高÷残り年数）</option>
+            <option value="定率">定率（残高の4％）</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="reteq">引退後の株式比率</label>
+          <select id="reteq">
+            <option value="default">本稿の設定（65〜74歳50％、75歳〜40％）</option>
+            <option value="0.2">20％</option>
+            <option value="0.4">40％</option>
+            <option value="0.6">60％</option>
+          </select>
+        </div>
+        <label class="check"><input type="checkbox" id="guard"> 下落の翌年は取り崩しを1割減らす</label>
+        <div class="rule" style="margin-top:6px">毎年の必要額＝「年金で不足する分」÷取り崩し年数（実質）。介護・医療への備えは最後の5年に上乗せして取り崩します</div>
+      </div>
+    </div>
+
+    <div id="out">
+      <div class="verdict">
+        <div class="dots" id="dots" aria-hidden="true"></div>
+        <div>
+          <h2>65歳時点での目標未達確率</h2>
+          <div class="big" id="prob">—</div>
+          <p id="verdictText">計算中です。</p>
+        </div>
+      </div>
+
+      <div class="verdict" style="margin-top:16px">
+        <div class="dots" id="dots2" aria-hidden="true"></div>
+        <div>
+          <h2 id="survtitle">86歳まで資金が尽きない確率</h2>
+          <div class="big" id="prob2" style="color:var(--accent)">—</div>
+          <p id="verdict2">計算中です。</p>
+        </div>
+      </div>
+
+      <div class="stats" id="stats"></div>
+
+      <div class="card">
+        <h2>資産額の推移</h2>
+        <p class="sub" id="fanSub">実質ベース（今日の購買力）。濃い帯が25〜75％点、薄い帯が5〜95％点。</p>
+        <div class="chart-scroll"><svg id="fan" viewBox="0 0 760 320" role="img" aria-label="資産額の推移"></svg></div>
+        <div class="legend">
+          <span><i style="background:var(--accent)"></i>中央値</span>
+          <span><i style="background:var(--accent-soft)"></i>分位帯</span>
+          <span><i style="background:var(--miss)"></i>目標ライン</span>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>ポートフォリオ別の比較</h2>
+        <p class="sub">同じ拠出率・同じシナリオで、配分だけを入れ替えた場合。</p>
+        <div class="chart-scroll"><table id="cmp"></table></div>
+      </div>
+
+      <div class="card">
+        <h2>拠出率を変えたら</h2>
+        <p class="sub">配分より効く変数。現在のポートフォリオで拠出率だけを動かした結果。</p>
+        <div class="chart-scroll"><table id="ladder"></table></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="foot">
+    <b>前提とデータ出所</b>　期待リターン・標準偏差・相関、および4つの経済シナリオ（物価上昇率・名目賃金上昇率）はGPIF「第5期中期目標期間における基本ポートフォリオ」（2025年4月1日適用）。同シナリオは厚生労働省「令和6年財政検証」の経済前提に対応する。定期預金金利は「政策金利＝物価上昇率、定期預金＝政策金利×0.5」というルールでシナリオごとに決め、利息および課税口座の譲渡益に20.315％を課税する。年収は国税庁「令和7年分 民間給与実態統計調査」の年齢階層別平均給与（男女計）から算出した年齢効果に、経済全体の名目賃金上昇率を乗じて推計した。老後資金の目標額は二つに分けて組み立てる。①年金で不足する分は、総務省「家計調査報告2025年平均」の65歳以上・夫婦のみ・無職世帯の消費支出263,979円から、厚生労働省「公的年金シミュレーター」で試算した世帯の年金（本人223万円＋共働きの配偶者166万円）とその他の収入の手取りを引いた額に本人の負担割合を掛け、「令和7年簡易生命表」の65歳平均余命（男19.68年・女24.52年の単純平均で22年）を掛けたもので、初期設定では年金が生活費を上回るためゼロになる。所得に連動させたい場合は「老後の生活水準を所得にどこまで合わせるか」を上げると、老後の家計の倍率（50〜59歳の実質年収の平均÷今日の50歳代の平均給与570万円）の弾性乗が掛かる。なお政府は老後に必要な資産額を示しておらず（2019年の金融審議会報告書は受け取られなかった）、ここで示す額も唯一の正解ではない。②介護・医療への備えは、生命保険文化センター「生命保険に関する全国実態調査」2024年度の介護期間55.0か月×月9.0万円＋一時費用47.2万円＝一人542万円で、本人の分を積み、実質で一定とする。介護報酬の改定率は平成15年度から令和6年度までの10回で累積＋3.7％（年率0.17％）にとどまり、賃金に連れて実質で伸びてきた事実はない。経常的な医療費は①の生活費に含まれ、突発的な入院の自己負担は高額療養費制度の適用後で1回平均18.7万円と介護費用に比べて小さい。暴落は収益率を自由度5のt分布とすることで織り込み、ストレステストには2008年度の実績（国内株式▲35.55％、外国株式▲43.21％。厚生労働省社会保障審議会資料）を用いる。離職確率は厚生労働省「新規学卒就職者の離職状況」の大卒3年以内離職率33.8％と「令和6年 雇用動向調査」の離職率14.2％に整合させ、転職後の賃金変動も同調査による。不況年（市場全体が年間10％超下落した年）は離職確率を2倍、離職時の年収を50％とし、運用と雇用のショックを同じ確率変数から生成している。iDeCoは2026年12月の制度改正後の拠出限度額（第2号被保険者・企業年金なしで月6.2万円）を用い、掛金の所得控除で戻る税金は国税庁の所得税速算表に住民税10％を加えた限界税率で計算する。受取時は退職所得として2分の1課税・分離課税を適用した（国税庁「No.1420 退職金を受け取ったとき」）。冬の時代は平常と冬の2状態を行き来するレジーム・スイッチングで表し（平常→冬の確率年7％、冬が続く確率年60％、冬の年は株式の期待リターンを25ポイント押し下げ）、各資産の無条件の平均と共分散はGPIFの公表値に一致させている。2年の冬の強制には2007・2008年度の実績（厚生労働省社会保障審議会資料）を用いる。<br>
+    <b>読み方</b>　収益率は多変量正規分布（コレスキー分解で相関を再現）を仮定した1万回試行です。現実の株式収益率は正規分布より裾が厚いため、下振れの頻度は過小評価されています。将来の予測ではなく、選択肢を比べるための道具として使ってください。なお本ページは論文とは別の乱数列で計算し直しているため、各数値は論文の表と1ポイント前後ずれます。
+  </div>
+</div>
+
+<script>
+(function(){
+"use strict";
+const N=10000, TAX=0.20315, NISA_LIFE=1800, NISA_YR=360, CARE_YEARS=5;
+// 4つの経済シナリオ。厚生労働省「令和6年財政検証」の経済前提に対応する。
+// 定期預金金利は「政策金利＝物価上昇率、定期預金＝政策金利×0.5」というルールで決める。
+// 日本銀行「預金種類別店頭表示金利の平均年利率等」の1年定期（預入金額1千万円以上）と
+// 無担保コールレート翌日物の実績では、両者の比は各局面で0.47〜0.51と安定している。
+const SCEN={high:{cpi:.020,wage:.040,name:"高成長実現"},
+            growth:{cpi:.020,wage:.035,name:"成長型経済移行・継続"},
+            past30:{cpi:.008,wage:.013,name:"過去30年投影"},
+            zero:{cpi:.004,wage:.005,name:"1人当たりゼロ成長"}};
+const depRate=k=>Math.max(SCEN[k].cpi*0.5,0);
+// GPIF「平成19年度／平成20年度業務概況書」の資産別時間加重収益率（市場運用分）
+const CRASH=[0.0135,-0.0675,-0.3555,-0.4321];          // 2008年度
+const CRASH07=[0.0331,-0.0032,-0.2797,-0.1710];        // 2007年度
+// 冬の時代（2状態マルコフ）。平均継続2.5年、冬の年は全体の約15％。
+const P_NW=0.07, P_WW=0.60, PI_W=P_NW/(P_NW+1-P_WW);
+const DELTA=[0,-0.06,-0.25,-0.25];
+const NU=5;                       // t分布の自由度（裾の厚さ）
+// 収入リスク（厚生労働省「令和7年 雇用動向調査」「新規学卒就職者の離職状況」）
+const sepProb=a=>a<25?0.11:a<30?0.08:a<40?0.05:a<50?0.03:0.02;
+const JUMP=[1.15,1.05,1.00,0.95,0.80];
+const JCUM=[0.2895,0.4189,0.6807,0.7751,1.000];   // 累積確率（「不明」を除いて基準化）
+// 定年後の継続雇用による賃金低下（賃金構造基本統計調査で60〜64歳は55〜59歳の約8割）
+const REEMP_AGE=60, REEMP_CUT=0.83;
+// 手取り率。所得とともに下がる（国税庁の速算表＋住民税10％＋社会保険料の概算）。
+function incomeTax(t){
+  const b=[[195,.05],[330,.10],[695,.20],[900,.23],[1800,.33],[4000,.40]];
+  let x=0,prev=0;
+  for(const [lim,r] of b){ if(t>lim){x+=(lim-prev)*r;prev=lim;} else return x+(t-prev)*r; }
+  return x+(t-prev)*0.45;
+}
+function netCurve(y){
+  let d;
+  if(y<=162.5)d=55; else if(y<=180)d=y*0.4-10; else if(y<=360)d=y*0.3+8;
+  else if(y<=660)d=y*0.2+44; else if(y<=850)d=y*0.1+110; else d=195;
+  const ins=Math.min(y*0.144,160);
+  const t=Math.max(y-d-ins-48,0);
+  return Math.min(Math.max((y-incomeTax(t)-(t*0.10+0.5)-ins)/Math.max(y,1e-9),0.3),1);
+}
+const LOSS_NORMAL=0.75, LOSS_RECESSION=0.50, REC_MULT=2.0;
+// iDeCo（2026年12月の制度改正：第2号・企業年金なしで月6.2万円、70歳未満まで）
+const IDECO_ANNUAL=74.4, IDECO_FEE=0.21;
+// 限界税率（所得税＋住民税10％）。国税庁の速算表を実質年収ベースの課税所得に適用。
+function marginalRate(y){
+  let d;
+  if(y<=162.5)d=55; else if(y<=180)d=y*0.4-10; else if(y<=360)d=y*0.3+8;
+  else if(y<=660)d=y*0.2+44; else if(y<=850)d=y*0.1+110; else d=195;
+  const t=Math.max(y-d-Math.min(y*0.144,160)-48,0);
+  const tbl=[[195,.05],[330,.10],[695,.20],[900,.23],[1800,.33],[4000,.40]];
+  for(const [lim,r] of tbl) if(t<=lim) return r+0.10;
+  return 0.55;
+}
+// iDeCoを一時金で受け取る場合の税額（退職所得・2分の1課税・分離課税）
+function retireTax(amount,years,deduction){
+  const ded = deduction ? (years<=20?40*years:800+70*(years-20)) : 0;
+  const t=Math.max(amount-ded,0)/2;
+  const tbl=[[195,.05,0],[330,.10,9.75],[695,.20,42.75],[900,.23,63.6],
+             [1800,.33,153.6],[4000,.40,279.6],[Infinity,.45,479.6]];
+  for(const [lim,r,sub] of tbl) if(t<=lim) return Math.max(t*r-sub,0)+t*0.10;
+  return 0;
+}
+const SD=[0.0260,0.0972,0.1919,0.2035];
+const CORR=[[1,.073,-.254,-.125],[.073,1,.271,.560],[-.254,.271,1,.692],[-.125,.560,.692,1]];
+const MU={high:[.032,.049,.075,.081],growth:[.027,.044,.070,.076],
+          past30:[.005,.022,.048,.054],zero:[-.003,.014,.040,.046]};
+const KNOT=[[22,280.2],[27,425.0],[32,461.9],[37,502.7],[42,531.2],[47,549.8],[52,567.6],[57,573.1]];
+const PORTS={A:null,B:[.5,.5,0,0],C:[.25,.25,.25,.25],D:[0,0,.1,.9]};
+const PLABEL={A:"A 全額預金",B:"B 債券中心",C:"C GPIF型",D:"D 株式型",E:"E 提案型"};
+
+// --- コレスキー分解 ---
+const COV=SD.map((s,i)=>SD.map((t,j)=>s*t*CORR[i][j]));
+const L=[[0,0,0,0],[0,0,0,0],[0,0,0,0],[0,0,0,0]];
+for(let i=0;i<4;i++)for(let j=0;j<=i;j++){
+  let s=COV[i][j];
+  for(let k=0;k<j;k++)s-=L[i][k]*L[j][k];
+  L[i][j]= i===j ? Math.sqrt(s) : s/L[j][j];
+}
+
+function growth(age){
+  for(let i=0;i<KNOT.length-1;i++){
+    const [a0,v0]=KNOT[i],[a1,v1]=KNOT[i+1];
+    if(age>=a0&&age<a1)return Math.pow(v1/v0,1/(a1-a0))-1;
+  }
+  return 0.003;
+}
+// 年齢と年収の対応表（実質・本人の昇給のみ）から、年齢効果の年率を作る。
+// pts は [[年齢, 年収], ...]。与えられた点の間は対数線形で補間し、
+// 最後の点より後は年0.3％、ただし60歳以降の点が無い場合は60歳で0.83倍にする。
+function customGrowth(pts, start, first){
+  const k=[[start, first]].concat(pts.filter(p=>p[1]>0 && p[0]>start)).sort((a,b)=>a[0]-b[0]);
+  const g={};
+  for(let a=start;a<65;a++){
+    let r=0.003, found=false;
+    for(let i=0;i<k.length-1;i++){
+      const [a0,v0]=k[i],[a1,v1]=k[i+1];
+      if(a>=a0&&a<a1){ r=Math.pow(v1/v0,1/(a1-a0))-1; found=true; break; }
+    }
+    if(!found && a>=k[k.length-1][0]) r=0.003;
+    g[a]=r;
+  }
+  return {g, hasLate: k.some(p=>p[0]>=REEMP_AGE)};
+}
+function ageProfile(start,first,curve){
+  const cg = curve && curve.pts && curve.pts.some(p=>p[1]>0)
+    ? customGrowth(curve.pts, start, first) : null;
+  const g={};
+  for(let a=start;a<65;a++) g[a] = cg ? cg.g[a] : growth(a);
+  // 60歳以降を明示した場合は自動減額しない
+  return {g, cut: (cg && cg.hasLate) ? 1 : REEMP_CUT};
+}
+function incomePath(start,first,wage,curve){
+  const m={}; let cur=first;
+  const pr=ageProfile(start,first,curve);
+  for(let a=start;a<65;a++){
+    m[a]=cur*(a>=REEMP_AGE?pr.cut:1);
+    cur*=(1+pr.g[a])*(1+wage);
+  }
+  return m;
+}
+// 老後の家計の倍率＝50〜59歳（定年前）の実質年収の平均÷今日の50歳代の平均給与570.35万円（令和7年分）
+// （分母を開始年収にとると、本人の昇給と断面の年齢差を二重に数えてしまう）
+const RET_ANCHOR=570.35;
+function realRatio(start,first,scen,curve){
+  const S=SCEN[scen], INC=incomePath(start,first,S.wage,curve);
+  let sum=0,n=0;
+  for(let a=Math.max(50,start);a<60;a++){sum+=INC[a]/Math.pow(1+S.cpi,a-start);n++;}
+  return n?(sum/n)/RET_ANCHOR:1;
+}
+function glide(age){
+  const eq = age<40?1 : age<55?.5 : .4, b=1-eq;
+  return [b*.5,b*.5,eq*.1,eq*.9];
+}
+// 冬の成分を加えても無条件の平均と共分散がGPIFの値に一致するよう、
+// 平常年の平均を引き上げ、レジーム内の共分散を差し引く。
+function portStats(w,mu){
+  let m=0,mN=0,d=0,v=0,vW=0,c7=0,c8=0;
+  for(let i=0;i<4;i++){
+    m+=w[i]*mu[i]; mN+=w[i]*(mu[i]-PI_W*DELTA[i]); d+=w[i]*DELTA[i];
+    c7+=w[i]*CRASH07[i]; c8+=w[i]*CRASH[i];
+    for(let j=0;j<4;j++){
+      const cov=SD[i]*SD[j]*CORR[i][j];
+      v+=w[i]*w[j]*cov; vW+=w[i]*w[j]*(cov-PI_W*(1-PI_W)*DELTA[i]*DELTA[j]);
+    }
+  }
+  return {m, sd:Math.sqrt(v), mN, mW:mN+d, sdW:Math.sqrt(vW), c7, c8};
+}
+
+// --- 乱数（Box-Muller, xorshift seed固定で再現性を確保） ---
+let seed=20260922;
+function rnd(){seed^=seed<<13;seed^=seed>>>17;seed^=seed<<5;return ((seed>>>0)/4294967296);}
+let spare=null;
+function gauss(){
+  if(spare!==null){const s=spare;spare=null;return s;}
+  let u,v,s2;
+  do{u=rnd()*2-1;v=rnd()*2-1;s2=u*u+v*v;}while(s2>=1||s2===0);
+  const f=Math.sqrt(-2*Math.log(s2)/s2);spare=v*f;return u*f;
+}
+
+// カイ二乗（自由度NU）＝標準正規の二乗和。多変量t分布の共通混合変数に使う。
+function chiNU(){let s=0;for(let i=0;i<NU;i++){const g=gauss();s+=g*g;}return s;}
+// 分散を正規分布と揃えた標準化t分布
+function tstd(){return gauss()/Math.sqrt(chiNU()/NU)*Math.sqrt((NU-2)/NU);}
+
+function quantile(sorted,q){
+  const h=(sorted.length-1)*q, lo=Math.floor(h), hi=Math.ceil(h);
+  return sorted[lo]+(sorted[hi]-sorted[lo])*(h-lo);
+}
+
+// 老後資金の基準額（万円・今日の購買力）を、月額の収支から組み立てる。
+function retireBase(cfg){
+  const cons=(cfg.rcons===undefined)?131989.5:cfg.rcons;
+  const pen =(cfg.rpen ===undefined)?141153.5:cfg.rpen;
+  const oth =(cfg.roth ===undefined)?11226:cfg.roth;
+  const ps  =Math.min(75,Math.max(65,(cfg.pstart===undefined)?65:cfg.pstart));
+  const up  =1+0.007*(ps-65)*12;                 // 繰下げ増額（上限75歳で84％）
+  const gap =(ps-65)*12;                          // 受給までの空白期間（か月）
+  const shortAfter=Math.max(cons-pen*up-oth,0);   // 受給開始後の毎月の不足額
+  const shortGap  =Math.max(cons-oth,0);          // 空白期間の毎月の不足額
+  const mm  =Math.round(((cfg.ryears===undefined)?22:cfg.ryears)*12);
+  return (shortGap*Math.min(gap,mm) + shortAfter*Math.max(mm-gap,0))/10000;
+}
+
+// 介護・医療への備えの実質での伸び。本稿の基準は経済全体の実質賃金に連動（"wage"）。
+// 介護は人手が中心のサービスであり、令和8年度の介護報酬改定＋2.03％のうち＋1.95％は職員の処遇改善である。
+function careFactor(scen, mode){
+  if(mode!=="wage") return 1.0;
+  const S=SCEN[scen];
+  return Math.pow((1+S.wage)/(1+S.cpi), 43);
+}
+
+function run(cfg,wantPath,retire){
+  seed=20260924;spare=null;
+  const {start,first,net,rate,port,scen,nisa,emg,useEv,ev,
+         fat,winters,incRisk,crash2y,halt,panic,ideco,idecoDed,
+         cmode,creset,rule,retEq,guard}=cfg;
+  const elas = (cfg.elas===undefined) ? 1 : cfg.elas;
+  // 老後の家計：生活費 − 手取り年金 − その他の手取り収入。受給を繰り下げると
+  // 年金は増えるが、受給開始までの空白期間は生活費の全額を自力で賄う。
+  const gbase = retireBase(cfg);
+  const careAmt = ((cfg.care===undefined)?542:cfg.care) * careFactor(cfg.scen, cfg.careMode);
+  const S=SCEN[scen], infl=S.cpi, DEP=depRate(scen);
+  const mu=MU[scen];
+  const END = retire ? (65 + Math.round((cfg.ryears===undefined?22:cfg.ryears))) : 65;
+  const PROF=ageProfile(start,first,cfg.curve);
+  const base=incomePath(start,first,S.wage,cfg.curve);
+  // 年ごとのポートフォリオ統計（積立期と取り崩し期）
+  const PS=[];
+  for(let a=start;a<END;a++){
+    let w;
+    if(port==="A") w=null;
+    else if(a>=65 && retEq!=="default"){const e=+retEq,b=1-e; w=[b*.5,b*.5,e*.1,e*.9];}
+    else w = port==="E"?glide(a):PORTS[port];
+    PS.push(w?portStats(w,mu):null);
+  }
+  const MK=portStats([.25,.25,.25,.25],mu);
+
+  const invN=new Float64Array(N), invT=new Float64Array(N), cost=new Float64Array(N);
+  const invI=new Float64Array(N), idYrs=new Int16Array(N);
+  const dep=new Float64Array(N), used=new Float64Array(N);
+  let idRefund=0, idStart=0;
+  const inc=new Float64Array(N), lateSum=new Float64Array(N), fixC=new Float64Array(N);
+  const frozen=new Int8Array(N), paused=new Int8Array(N), win=new Int8Array(N);
+  const contribNom=new Float64Array(N);
+  let nisaFilled=0, lateN=0;
+  const path=wantPath?[]:null;
+  const EVMAP={}, EDU={};
+  if(useEv){ if(ev[0])EVMAP[30]=ev[0]; if(ev[1])EVMAP[35]=ev[1];
+    const kids=(cfg.kids===undefined)?2:cfg.kids;
+    [[31],[31,33]][Math.max(kids,1)-1].slice(0,kids).forEach(b=>{
+      for(let k=0;k<4;k++){const a=b+18+k; EDU[a]=(EDU[a]||0)+ev[2]*(k===0?231:149.9)/680.7;}
+    });
+  }
+  const wl = cfg.careMode==="wage";
+  // 住宅ローン：35歳に借入額を物価で伸ばした額を35年の元利均等で借りる（金利＝物価＋1.83％）
+  let mortReal=0;
+  if(cfg.loan>0 && start<=35){
+    const r=infl+0.0183, P=cfg.loan*Math.pow(1+infl,35-start);
+    const pay=P*r/(1-Math.pow(1+r,-35));
+    mortReal=pay*(1-Math.pow(1+r,-5))/r/Math.pow(1+infl,65-start)*((cfg.share===undefined)?0.5:cfg.share);
+  }
+  // 年金と生涯年収の連動：離職のない場合の年収（経済全体の賃金で割り引いた値）の合計
+  let detSum=0; for(let a=start;a<65;a++) detSum+=base[a]/Math.pow(1+S.wage,a-start);
+  const relSum=new Float64Array(N);
+  const netScale = net / netCurve(first);          // スライダーは開始年齢時点の手取り率
+  const netAt = y => netCurve(y)*netScale;
+  for(let i=0;i<N;i++){ inc[i]=base[start]; fixC[i]=base[start]*netAt(first)*rate; win[i]= rnd()<PI_W?1:0; }
+  const taxShare=new Float64Array(N);
+
+  // 取り崩し期の状態
+  const pot=new Float64Array(N), goal=new Float64Array(N), need=new Float64Array(N);
+  const prev=new Float64Array(N), ruined=new Uint8Array(N), low=new Uint8Array(N);
+  let coverSum=0, coverN=0;
+  const fin=new Float64Array(N);
+
+  for(let age=start;age<END;age++){
+    const y=age-start, infF=Math.pow(1+infl,y), ps=PS[y];
+    const acc = age<65;
+    const late = age>=50 && age<60 && acc; if(late) lateN++;
+    const p=sepProb(age), ag=(acc?PROF.g[age]:0);
+    const f7 = crash2y>0 && age===crash2y, f8 = crash2y>0 && age===crash2y+1;
+    for(let i=0;i<N;i++){
+      // --- 冬の時代 ---
+      if(winters){ const u=rnd(); win[i] = win[i] ? (u<P_WW?1:0) : (u<P_NW?1:0); }
+      const w = win[i]===1;
+      // --- 収益率 ---
+      const z = fat?tstd():gauss();
+      let pr=0, mkt;
+      if(ps){
+        if(f7) pr=ps.c7; else if(f8) pr=ps.c8;
+        else pr = winters ? (w?ps.mW:ps.mN)+ps.sdW*z : ps.m+ps.sd*z;
+        pr = Math.max(pr, -1); // 1年で元本以上は失わない
+      }
+      if(f7) mkt=MK.c7; else if(f8) mkt=MK.c8;
+      else mkt = winters ? (w?MK.mW:MK.mN)+MK.sdW*z : MK.m+MK.sd*z;
+      const recession = (winters&&w) || f7 || f8 || mkt < -0.10;
+
+      if(acc){
+        // --- 収入 ---
+        let sep=false;
+        if(incRisk){ const pr2 = recession?Math.min(p*REC_MULT,1):p; sep = rnd() < pr2; }
+        const cutR = age>=REEMP_AGE?PROF.cut:1;
+        const yearInc = (sep ? inc[i]*(recession?LOSS_RECESSION:LOSS_NORMAL) : inc[i])*cutR;
+        const nr = netAt(yearInc/infF);
+        if(late) lateSum[i]+=yearInc/infF;
+        // --- 積立額（率か、金額か） ---
+        let c;
+        if(cmode==="fixed"){
+          if(creset>0 && y>0 && y%creset===0) fixC[i]=inc[i]*cutR*netAt(inc[i]*cutR/infF)*rate;
+          c = fixC[i];
+        } else c = yearInc*nr*rate;
+        if(sep) c=0;
+        if(halt>0 && paused[i]>0) c=0;
+        contribNom[i]+=c;
+        const need0=Math.max(emg*infF-dep[i],0);
+        const toDep = port==="A" ? c : Math.min(c,need0);
+        dep[i]+=toDep;
+        const ci=c-toDep;
+        if(port!=="A"&&ci>0){
+          const room = nisa?Math.max(Math.min(NISA_LIFE-used[i],NISA_YR),0):0;
+          const an=Math.min(ci,room); let rest=ci-an;
+          used[i]+=an; invN[i]+=an;
+          if(ideco&&rest>0){
+            const ai=Math.min(rest,IDECO_ANNUAL); rest-=ai;
+            invI[i]+=Math.max(ai-IDECO_FEE,0); idYrs[i]++;
+            const ref=marginalRate(yearInc/infF)*ai; rest+=ref;
+            if(i===0){idRefund+=ref; if(!idStart)idStart=age;}
+          }
+          invT[i]+=rest; cost[i]+=rest;
+        }
+        relSum[i]+=yearInc/Math.pow(1+S.wage,y);
+        const evAmt=(EVMAP[age]||0)+(EDU[age]||0)*(wl?Math.pow((1+S.wage)/(1+infl),y):1);
+        if(evAmt>0){
+          const wd=evAmt*infF;
+          const td=Math.min(Math.max(dep[i],0),wd); dep[i]-=td; const rest=wd-td;
+          if(rest>0){
+            const tn=Math.min(invN[i],rest); invN[i]-=tn; let r2=rest-tn;
+            if(r2>0&&invT[i]>0){const ra=Math.min(r2/invT[i],1);cost[i]*=1-ra;const pay=Math.min(invT[i],r2);invT[i]-=pay;r2-=pay;}
+            if(r2>0) dep[i]-=r2;   // 払いきれない分は借入れ（預金のマイナス）
+          }
+        }
+        const g = (panic>0 && frozen[i]>0) ? 1+DEP*(1-TAX) : 1+pr;
+        invN[i]*=g; invT[i]*=g; invI[i]*=g;
+        dep[i]*= dep[i]>=0 ? 1+DEP*(1-TAX) : 1+infl+0.0183;   // 借入金利＝物価＋1.83％
+        if(frozen[i]>0)frozen[i]--;
+        if(paused[i]>0)paused[i]--;
+        if(pr < -0.20){ if(panic>0)frozen[i]=panic; if(halt>0)paused[i]=halt; }
+        let jump=1;
+        if(sep){const u=rnd();let k=0;while(k<4&&u>JCUM[k])k++;jump=JUMP[k];}
+        inc[i]=inc[i]*jump*(1+ag)*(1+S.wage);
+      } else {
+        // --- 取り崩し期（実質） ---
+        let rr = port==="A" ? (1+DEP*(1-TAX))/(1+infl)-1 : (1+pr)/(1+infl)-1;
+        rr = rr - taxShare[i]*TAX*Math.max(rr,0);      // 課税口座の持分だけ運用益に課税
+        const RY=END-65, k=age-65, left=RY-k;
+        // 介護・医療への備えは最後の5年に均等に取り崩す（介護期間の平均4年7か月）
+        const careK = (k>=RY-CARE_YEARS) ? careAmt/CARE_YEARS : 0;
+        const needK = need[i]+careK;
+        let wd;
+        if(rule==="定額") wd = need[i]*(prev[i]<0?1-guard:1)+careK;
+        else if(rule==="定率") wd = pot[i]*0.04+careK;
+        else wd = (pot[i]-careAmt*Math.max(0,Math.min(CARE_YEARS,left))/CARE_YEARS)/left+careK;
+        wd=Math.min(wd,Math.max(pot[i],0));
+        if(rule==="定額" && wd < needK*(1-guard)-1e-6) ruined[i]=1;
+        if(wd < 0.7*needK) low[i]=1;
+        coverSum += Math.min(wd/needK,1); coverN++;
+        pot[i]=Math.max(pot[i]-wd,0)*(1+rr);
+        prev[i]=rr;
+      }
+    }
+    // 65歳到達：評価と取り崩し期の準備
+    if(age===64){
+      let medYrs=0; if(ideco){const a=Array.from(idYrs).sort((x,z)=>x-z); medYrs=a[N>>1]||1;}
+      const defl=Math.pow(1+infl,65-start);
+      for(let i=0;i<N;i++){
+        const g=Math.max(invT[i]-cost[i],0);
+        const it = ideco ? invI[i]-retireTax(invI[i],Math.max(medYrs,1),idecoDed) : 0;
+        const pre=dep[i]+invN[i]+invT[i]+it-g*TAX;
+        taxShare[i]=Math.min(Math.max((invT[i]-g*TAX+it)/Math.max(pre,1e-9),0),1);
+        fin[i]=pre/defl;
+        const rel = incRisk ? relSum[i]/detSum : 1;
+        const penAdj = 1380000/12*(1-rel)*(1-32850/254395)*((cfg.share===undefined)?0.5:cfg.share);
+        const gb = penAdj!==0 ? retireBase(Object.assign({},cfg,{rpen:((cfg.rpen===undefined)?141153.5:cfg.rpen)-penAdj})) : gbase;
+        goal[i]=gb*Math.pow((lateSum[i]/lateN)/base[start], elas)+careAmt+mortReal;
+        need[i]=(goal[i]-careAmt)/(END-65); pot[i]=fin[i];
+      }
+    }
+    if(wantPath){
+      const tot=new Float64Array(N);
+      if(acc){
+        const d=Math.pow(1+infl,y+1);
+        for(let i=0;i<N;i++){
+          const g=Math.max(invT[i]-cost[i],0);
+          tot[i]=(dep[i]+invN[i]+invT[i]+((age+1>=60)?invI[i]:0)-g*TAX)/d;
+        }
+      } else for(let i=0;i<N;i++) tot[i]=pot[i];
+      tot.sort();
+      path.push({age:age+1,p5:quantile(tot,.05),p25:quantile(tot,.25),
+        p50:quantile(tot,.5),p75:quantile(tot,.75),p95:quantile(tot,.95)});
+    }
+  }
+  for(let i=0;i<N;i++) nisaFilled+=used[i]; nisaFilled/=N;
+  let miss=0; for(let i=0;i<N;i++) if(fin[i]<goal[i]) miss++;
+  const s=Float64Array.from(fin); s.sort();
+  const gs=Float64Array.from(goal); gs.sort();
+  let cn=0; for(let i=0;i<N;i++)cn+=contribNom[i]; cn/=N;
+  let medYrs=0; if(ideco){const a=Array.from(idYrs).sort((x,z)=>x-z); medYrs=a[N>>1]||0;}
+  const out={miss:miss/N*100, p5:quantile(s,.05),p25:quantile(s,.25),p50:quantile(s,.5),
+    p75:quantile(s,.75),p95:quantile(s,.95), goal:quantile(gs,.5),
+    contribNom:cn, nisaFilled, idecoRefund:idRefund, idecoStart:idStart, idecoYrs:medYrs,
+    path, monthly:base[start]*netAt(first)*rate/12, years:65-start};
+  if(retire){
+    let r=0,l=0; for(let i=0;i<N;i++){r+=ruined[i];l+=low[i];}
+    out.survive = (1-r/N)*100; out.low = l/N*100; out.cover = coverSum/coverN*100;
+  }
+  return out;
+}
+
+// ---------- UI ----------
+const $=id=>document.getElementById(id);
+function _sh(){const v=+$("share").value; return (isNaN(v)?50:Math.min(100,Math.max(0,v)))/100;}
+const ids=["age","inc","net","rate","rcons","rpen","roth","share","loan","pstart","ryears","care","emg","ev1","ev2","ev3","crash","halt","panic",
+           "c30","c40","c50","c60","elas"];
+const fmt=n=>Math.round(n).toLocaleString("ja-JP");
+
+function cfg(){
+  const cv = $("curve").value === "custom"
+    ? {pts: [[30, +$("c30").value || 0], [40, +$("c40").value || 0],
+             [50, +$("c50").value || 0], [60, +$("c60").value || 0]]}
+    : null;
+  return {curve: cv, start:+$("age").value, first:+$("inc").value, net:+$("net").value/100,
+    rate:+$("rate").value/100, port:$("port").value, scen:$("scen").value,
+    nisa:$("nisa").checked, elas:+$("elas").value,
+    rcons:(+$("rcons").value||0)*_sh(), rpen:(+$("rpen").value||0)*_sh(),
+    roth:(+$("roth").value||0)*_sh(), pstart:Math.min(75,Math.max(65,+$("pstart").value||65)),
+    ryears:Math.min(40,Math.max(5,+$("ryears").value||22)), care:Math.max(0,+$("care").value||0),
+    fat:$("fat").checked, winters:$("winters").checked, incRisk:$("incrisk").checked,
+    ideco:$("ideco").checked, idecoDed:$("idecoded").checked,
+    crash2y:+$("crash").value, halt:+$("halt").value, panic:+$("panic").value,
+    cmode: $("cmode").value==="rate"?"rate":"fixed", creset: $("cmode").value==="rate"?0:+$("cmode").value,
+    rule:$("rule").value, retEq:$("reteq").value, guard:$("guard").checked?0.1:0,
+    emg:+$("emg").value, useEv:$("ev").checked,
+    ev:[+$("ev1").value,+$("ev2").value,+$("ev3").value], kids:+$("kids").value,
+    loan:Math.max(0,+$("loan").value||0), share:_sh(), careMode:$("wagelink").checked?"wage":"flat"};
+}
+function syncLabels(){
+  $("age_v").textContent=$("age").value;
+  $("inc_v").textContent=(+$("inc").value).toLocaleString("ja-JP");
+  $("net_v").textContent=$("net").value;
+  $("rate_v").textContent=(+$("rate").value).toFixed(2);
+
+  $("emg_v").textContent=$("emg").value;
+  ["ev1","ev2","ev3"].forEach(k=>{ $(k+"_v").textContent=$(k).value;
+    if(document.activeElement!==$(k+"n")) $(k+"n").value=$(k).value; });
+  const k=$("scen").value, S=SCEN[k];
+  $("scennote").textContent =
+    `物価上昇率 ${(S.cpi*100).toFixed(1)}％／名目賃金上昇率 ${(S.wage*100).toFixed(1)}％／`
+    + `定期預金金利 ${(depRate(k)*100).toFixed(2)}％（税引後実質 `
+    + `${(((1+depRate(k)*(1-TAX))/(1+S.cpi)-1)*100).toFixed(2)}％）`;
+  const cvsel = $("curve").value;
+  $("curvebox").style.display = cvsel === "custom" ? "" : "none";
+  $("curvenote").textContent = cvsel === "custom"
+    ? "入れた年齢の間は補間します。60歳の欄が空なら、定年後の年収は0.83倍になります"
+    : "国税庁『民間給与実態統計調査』の年齢階層別平均給与にならい、60歳以降は0.83倍にします（賃金構造基本統計調査・男女計）";
+  const cfg0 = cfg();
+  const rr=realRatio(+$("age").value,+$("inc").value,k,cfg0.curve);
+  const el=+$("elas").value;
+  $("elas_v").textContent=el.toFixed(2);
+  const lc = cfg0.rcons*Math.pow(rr,el);
+  $("elasnote").textContent = (el<=0.01
+    ? "0＝所得が伸びても今日の高齢者と同じ生活水準にとどめる（本稿の基準。目標額は実質で一定）"
+    : el>=0.99
+      ? "1.00＝老後の生活水準を本人の現役末期の所得に完全に比例させる"
+      : `${el.toFixed(2)}＝所得の伸びのうち、この割合だけを老後の生活水準に反映させる`)
+    + `。老後の生活費は月${(lc/10000).toFixed(1)}万円。`
+    + "生命保険文化センター2025年度調査の最低日常生活費は夫婦2人で月23.9万円、ゆとりある老後生活費は月39.1万円。"
+    + "退職による消費の減少は日本の実証で2.4〜10％程度（弾性1.00〜0.89に相当）。";
+  {
+    const c0=cfg();
+    const gb=retireBase(c0);
+    const up=1+0.007*(c0.pstart-65)*12;
+    const sh=Math.max(c0.rcons-c0.rpen*up-c0.roth,0);
+    $("goalnote").textContent =
+      `毎月の不足額 ${Math.round(sh).toLocaleString("ja-JP")} 円`
+      + (c0.pstart>65 ? `（受給開始まで${c0.pstart-65}年は ${Math.round(Math.max(c0.rcons-c0.roth,0)).toLocaleString("ja-JP")} 円）` : "")
+      + ` → ${c0.ryears}年で ${Math.round(gb).toLocaleString("ja-JP")} 万円。`
+      + `これに老後の家計の倍率およそ${rr.toFixed(2)}倍の${el.toFixed(2)}乗を乗じ、`
+      + `介護・医療への備え ${Math.round(c0.care).toLocaleString("ja-JP")} 万円（今日の価格）`
+      + (c0.careMode==="wage" ? `を経済全体の実質賃金に連れて伸ばした額（${careFactor(c0.scen,"wage").toFixed(2)}倍）` : `（今日の価格で一定）`)
+      + `と、65歳時点の住宅ローンの残りを足した額で判定します`
+      + `（本人の生涯の年収が下がった試行では、年金が減る分だけ目標が大きくなります）`;
+  }
+  const ca=+$("crash").value;
+  $("crash_v").textContent = ca===0?"なし":`${ca}〜${ca+1} 歳`;
+  $("halt_v").textContent=$("halt").value;
+  $("panic_v").textContent=$("panic").value;
+  $("idnote").textContent = $("ideco").checked
+    ? "拠出限度額は月6.2万円（2026年12月の改正後）。60歳まで引き出せない資金として扱います"
+    : "NISAの生涯枠1,800万円を使い切ったあと、余りを課税口座に回します";
+  $("reactnote").textContent =
+    (+$("halt").value||+$("panic").value)
+      ? "年間▲20％を下回った翌年から、この年数だけその行動をとります"
+      : "0のまま＝暴落が来ても何もしない（本稿の推奨）";
+  $("evbox").hidden=!$("ev").checked;
+}
+
+function drawFan(path,goal){
+  const W=760,H=320,ml=62,mr=16,mt=14,mb=34;
+  const xs=a=>ml+(a-path[0].age)/(path[path.length-1].age-path[0].age)*(W-ml-mr);
+  const top=Math.max(goal*1.25, Math.max(...path.map(d=>d.p75))*1.1, 100);
+  const ys=v=>H-mb-Math.min(v/top,1)*(H-mt-mb);
+  const area=(lo,hi)=>path.map(d=>`${xs(d.age).toFixed(1)},${ys(d[hi]).toFixed(1)}`).join(" ")+" "+
+    path.slice().reverse().map(d=>`${xs(d.age).toFixed(1)},${ys(d[lo]).toFixed(1)}`).join(" ");
+  const step=top>4000?2000:top>2000?1000:top>800?400:200;
+  let g="";
+  for(let v=0;v<=top;v+=step){
+    g+=`<line x1="${ml}" y1="${ys(v)}" x2="${W-mr}" y2="${ys(v)}" stroke="var(--line)" stroke-width="1"/>`+
+       `<text x="${ml-8}" y="${ys(v)+4}" text-anchor="end" font-size="11" font-family="var(--mono)" fill="var(--ink-3)">${fmt(v)}</text>`;
+  }
+  let ax="";
+  const last=path[path.length-1].age;
+  for(let a=Math.ceil(path[0].age/10)*10;a<=last;a+=10){
+    ax+=`<text x="${xs(a)}" y="${H-12}" text-anchor="middle" font-size="11" font-family="var(--mono)" fill="var(--ink-3)">${a}歳</text>`;
+  }
+  const gy=ys(goal);
+  const goalLine = goal>0 && goal<=top
+    ? `<line x1="${ml}" y1="${gy}" x2="${W-mr}" y2="${gy}" stroke="var(--miss)" stroke-width="1.6" stroke-dasharray="6 4"/>`+
+      `<text x="${W-mr}" y="${gy-7}" text-anchor="end" font-size="11.5" font-family="var(--mono)" fill="var(--miss)">目標 ${fmt(goal)}万円</text>` : "";
+  $("fan").innerHTML=
+    `<text x="14" y="${mt+4}" font-size="11" fill="var(--ink-3)" transform="rotate(-90 14 ${mt+4})" text-anchor="end">実質資産額（万円）</text>`+
+    g+
+    `<polygon points="${area("p5","p95")}" fill="var(--accent)" fill-opacity="0.14"/>`+
+    `<polygon points="${area("p25","p75")}" fill="var(--accent)" fill-opacity="0.32"/>`+
+    `<polyline points="${path.map(d=>`${xs(d.age).toFixed(1)},${ys(d.p50).toFixed(1)}`).join(" ")}" fill="none" stroke="var(--accent)" stroke-width="2.4" stroke-linejoin="round"/>`+
+    goalLine+ax+
+    (last>65?`<line x1="${xs(65)}" y1="${mt}" x2="${xs(65)}" y2="${H-mb}" stroke="var(--ink-3)" stroke-width="1" stroke-dasharray="3 3"/>`+
+      `<text x="${xs(65)+5}" y="${mt+10}" font-size="11" fill="var(--ink-3)">取り崩し期 →</text>`:"")+
+    `<line x1="${ml}" y1="${H-mb}" x2="${W-mr}" y2="${H-mb}" stroke="var(--ink-3)" stroke-width="1"/>`;
+}
+
+function drawDots(p){
+  const n=Math.round(p);
+  let h="";
+  for(let i=0;i<100;i++)h+=`<i class="${i<n?"m":""}"></i>`;
+  $("dots").innerHTML=h;
+}
+
+function render(){
+  const c=cfg();
+  const r=run(c,true,true);
+  $("prob").textContent=r.miss.toFixed(1)+"％";
+  $("prob2").textContent=r.survive.toFixed(1)+"％";
+  $("survtitle").textContent=`${65+c.ryears}歳まで資金が尽きない確率`;
+  { const n2=Math.round(100-r.survive); let h="";
+    for(let i=0;i<100;i++)h+=`<i class="${i<n2?"m":""}"></i>`; $("dots2").innerHTML=h; }
+  $("verdict2").textContent = c.rule==="定額"
+    ? `100人のうち約${Math.round(100-r.survive)}人は${65+c.ryears}歳より前に資金が尽きます。生活費が必要額の7割を下回る年を経験する人は${r.low.toFixed(0)}％。`
+    : `取り崩し額が残高に連動するため資金は尽きませんが、${r.low.toFixed(0)}％の人は生活費が必要額の7割を下回る年を経験します（生活費の充足率${r.cover.toFixed(1)}％）。`;
+  drawDots(r.miss);
+  const n=Math.round(r.miss);
+  const judge = r.miss>=80?"この前提では、ほぼ確実に届きません。"
+    : r.miss>=50?"五分五分より悪い状態です。拠出率を上げるか、目標を見直す必要があります。"
+    : r.miss>=20?"届く見込みのほうが高いものの、余裕はありません。"
+    : "この前提なら、高い確率で目標に届きます。";
+  $("verdictText").textContent=`同じ人生を100回やり直すと、うち約${n}回は65歳時点で目標額に届きません。${judge}`;
+
+  $("stats").innerHTML=[
+    ["中央値（65歳・実質）",fmt(r.p50)+" 万円"],
+    ["悪いほうから5％点",fmt(r.p5)+" 万円"],
+    ["良いほうから5％点",fmt(r.p95)+" 万円"],
+    [`${c.start}歳時点の月額拠出`,(Math.round(r.monthly*100+1e-6)/100).toFixed(2)+" 万円"],
+    ["累計拠出（名目）",fmt(r.contribNom)+" 万円"],
+    ["NISA枠の使用額",fmt(r.nisaFilled)+" / 1,800 万円"],
+    ["目標額（中央値）",fmt(r.goal)+" 万円"]
+  ].concat(r.idecoYrs? [
+    ["iDeCo 開始年齢／年数", `${r.idecoStart}歳／${r.idecoYrs}年`],
+    ["iDeCo 所得控除で戻る税金",fmt(r.idecoRefund)+" 万円"]
+  ]:[]).concat([
+  ]).map(([s,v])=>`<div class="stat"><span>${s}</span><strong>${v}</strong></div>`).join("");
+
+  $("fanSub").textContent=`実質ベース（今日の購買力）。濃い帯が25〜75％点、薄い帯が5〜95％点、線が中央値。${c.start}歳から${65+c.ryears}歳まで。65歳以降は取り崩しながら運用する。`;
+  drawFan(r.path,r.goal);
+
+  const rows=["A","B","C","D","E"].map(p=>{
+    const x=run(Object.assign({},c,{port:p}),false);
+    return `<tr class="${p===c.port?"hl":""}"><td>${PLABEL[p]}</td><td>${fmt(x.p50)}</td><td>${fmt(x.p5)}</td><td>${fmt(x.p95)}</td><td>${x.miss.toFixed(1)}％</td></tr>`;
+  }).join("");
+  $("cmp").innerHTML=`<thead><tr><th>ポートフォリオ</th><th>中央値</th><th>5％点</th><th>95％点</th><th>未達確率</th></tr></thead><tbody>${rows}</tbody>`;
+
+  const cur=+$("rate").value;
+  const set=[...new Set([5,10,14,15,20,25,cur])].sort((a,b)=>a-b);
+  const lrows=set.map(v=>{
+    const x=run(Object.assign({},c,{rate:v/100}),false);
+    return `<tr class="${Math.abs(v-cur)<1e-9?"hl":""}"><td>手取りの${v}％</td><td>${(Math.round(x.monthly*100+1e-6)/100).toFixed(2)} 万円</td><td>${fmt(x.p50)}</td><td>${x.miss.toFixed(1)}％</td></tr>`;
+  }).join("");
+  $("ladder").innerHTML=`<thead><tr><th>拠出率</th><th>${c.start}歳の月額</th><th>中央値</th><th>未達確率</th></tr></thead><tbody>${lrows}</tbody>`;
+}
+
+let timer=null;
+function schedule(){
+  syncLabels();
+  const c=cfg(), INC=incomePath(c.start,c.first,SCEN[c.scen].wage,c.curve);
+  $("monthly").textContent=`${c.start}歳時点で月 ${(Math.round(INC[c.start]*c.net*c.rate/12*100+1e-6)/100).toFixed(2)} 万円`;
+  $("out").classList.add("busy");
+  clearTimeout(timer);
+  timer=setTimeout(()=>{render();$("out").classList.remove("busy");},60);
+}
+
+ids.forEach(i=>$(i).addEventListener("input",schedule));
+["ev1","ev2","ev3"].forEach(k=>$(k+"n").addEventListener("input",()=>{
+  const v=+$(k+"n").value; if(isNaN(v)) return;
+  $(k).value=Math.min(+$(k).max,Math.max(0,v)); schedule(); }));
+["port","scen","nisa","ev","fat","winters","incrisk","ideco","idecoded","cmode","rule","reteq","guard","curve","kids","wagelink"].forEach(i=>$(i).addEventListener("change",schedule));
+
+$("solve").addEventListener("click",()=>{
+  const c=cfg();
+  let found=null;
+  for(let v=0.25;v<=40;v+=0.25){
+    if(run(Object.assign({},c,{rate:v/100}),false).miss<=20){found=v;break;}
+  }
+  if(found===null){ $("solve").textContent="40％以内では達成できません"; return; }
+  $("rate").value=found; schedule();
+  $("solve").textContent=`必要拠出率 ${found.toFixed(2)}％ を設定しました`;
+  setTimeout(()=>{$("solve").textContent="達成確率80％に必要な拠出率を求める";},4000);
+});
+
+schedule();
+})();
+</script>
+</body>
+</html>
