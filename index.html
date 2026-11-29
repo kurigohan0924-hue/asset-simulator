@@ -189,6 +189,20 @@ tr.hl td{background:var(--accent-soft)}
       </div>
 
       <div class="panel">
+        <h2>奨学金の返済</h2>
+        <div class="field">
+          <label for="schn">毎月の返済額 <b><span id="sch_v">0</span> 円</b></label>
+          <div class="pair"><input type="range" id="sch" min="0" max="60000" step="500" value="0" aria-label="毎月の返済額（スライダー）"><input type="number" id="schn" min="0" max="500000" step="any" value="0" aria-label="毎月の返済額（円）"></div>
+        </div>
+        <div class="kv">
+          <span>返済を始める年齢</span><input type="number" id="schage" min="18" max="64" step="1" value="22">
+          <span>返済年数</span><input type="number" id="schyrs" min="1" max="40" step="1" value="15">
+        </div>
+        <div class="rule" id="schnote"></div>
+        <p class="note">金額は右の欄に1円単位で自由に入れられます（スライダーは6万円まで）。返済は額面どおりの定額で、物価が上がっても毎月の額は変わりません。積立に回すお金から先に返し、足りない年は預金→NISA→課税口座の順に取り崩します。離職した年も返済は続く扱いです。</p>
+      </div>
+
+      <div class="panel">
         <h2>運用の前提</h2>
         <div class="field">
           <label for="port">ポートフォリオ</label>
@@ -606,6 +620,11 @@ function run(cfg,wantPath,retire){
     });
   }
   const wl = cfg.careMode==="wage";
+  // 奨学金の返済（名目の定額・万円/年）。積立に回すお金から先に払う
+  const schAnn=Math.max(cfg.sch||0,0)*12/10000;
+  const schFrom=(cfg.schAge===undefined)?start:cfg.schAge;
+  const schTo=schFrom+((cfg.schYrs===undefined)?0:cfg.schYrs);
+  let schTotal=0; for(let a=Math.max(start,schFrom);a<Math.min(65,schTo);a++) schTotal+=schAnn;
   // 住宅ローン：35歳に借入額を物価で伸ばした額を35年の元利均等で借りる（金利＝物価＋1.83％）
   let mortReal=0;
   if(cfg.loan>0 && start<=35){
@@ -664,6 +683,10 @@ function run(cfg,wantPath,retire){
           c = fixC[i];
         } else c = yearInc*nr*rate;
         if(sep) c=0;
+        let schLeft=0;
+        if(schAnn>0 && age>=schFrom && age<schTo){
+          const fc=Math.min(c,schAnn); c-=fc; schLeft=schAnn-fc;   // 足りない分は資産から
+        }
         if(halt>0 && paused[i]>0) c=0;
         contribNom[i]+=c;
         const need0=Math.max(emg*infF-dep[i],0);
@@ -684,8 +707,9 @@ function run(cfg,wantPath,retire){
         }
         relSum[i]+=yearInc/Math.pow(1+S.wage,y);
         const evAmt=(EVMAP[age]||0)+(EDU[age]||0)*(wl?Math.pow((1+S.wage)/(1+infl),y):1);
-        if(evAmt>0){
-          const wd=evAmt*infF;
+        const wdAll=evAmt*infF+schLeft;
+        if(wdAll>0){
+          const wd=wdAll;
           const td=Math.min(Math.max(dep[i],0),wd); dep[i]-=td; const rest=wd-td;
           if(rest>0){
             const tn=Math.min(invN[i],rest); invN[i]-=tn; let r2=rest-tn;
@@ -762,7 +786,8 @@ function run(cfg,wantPath,retire){
   const out={miss:miss/N*100, p5:quantile(s,.05),p25:quantile(s,.25),p50:quantile(s,.5),
     p75:quantile(s,.75),p95:quantile(s,.95), goal:quantile(gs,.5),
     contribNom:cn, nisaFilled, idecoRefund:idRefund, idecoStart:idStart, idecoYrs:medYrs,
-    path, monthly:base[start]*netAt(first)*rate/12, years:65-start};
+    path, monthly:base[start]*netAt(first)*rate/12, years:65-start,
+    schTotal, schFrom, schTo};
   if(retire){
     let r=0,l=0; for(let i=0;i<N;i++){r+=ruined[i];l+=low[i];}
     out.survive = (1-r/N)*100; out.low = l/N*100; out.cover = coverSum/coverN*100;
@@ -773,7 +798,7 @@ function run(cfg,wantPath,retire){
 // ---------- UI ----------
 const $=id=>document.getElementById(id);
 function _sh(){const v=+$("share").value; return (isNaN(v)?50:Math.min(100,Math.max(0,v)))/100;}
-const ids=["age","inc","net","rate","rcons","rpen","roth","share","loan","pstart","ryears","care","emg","ev1","ev2","ev3","crash","halt","panic",
+const ids=["schage","schyrs","age","inc","net","rate","rcons","rpen","roth","share","loan","pstart","ryears","care","emg","ev1","ev2","ev3","crash","halt","panic",
            "c30","c40","c50","c60","elas"];
 const fmt=n=>Math.round(n).toLocaleString("ja-JP");
 
@@ -795,7 +820,9 @@ function cfg(){
     rule:$("rule").value, retEq:$("reteq").value, guard:$("guard").checked?0.1:0,
     emg:+$("emg").value, useEv:$("ev").checked,
     ev:[+$("ev1").value,+$("ev2").value,+$("ev3").value], kids:+$("kids").value,
-    loan:Math.max(0,+$("loan").value||0), share:_sh(), careMode:$("wagelink").checked?"wage":"flat"};
+    loan:Math.max(0,+$("loan").value||0), share:_sh(), careMode:$("wagelink").checked?"wage":"flat",
+    sch:Math.max(0,+$("schn").value||0), schAge:Math.min(64,Math.max(18,+$("schage").value||22)),
+    schYrs:Math.min(40,Math.max(0,+$("schyrs").value||0))};
 }
 function syncLabels(){
   $("age_v").textContent=$("age").value;
@@ -804,6 +831,16 @@ function syncLabels(){
   $("rate_v").textContent=(+$("rate").value).toFixed(2);
 
   $("emg_v").textContent=$("emg").value;
+  {
+    const sv=Math.max(0,+$("schn").value||0), sa=Math.min(64,Math.max(18,+$("schage").value||22)),
+          sy=Math.min(40,Math.max(0,+$("schyrs").value||0)), st=+$("age").value;
+    $("sch_v").textContent=sv.toLocaleString("ja-JP");
+    $("schnote").textContent = sv>0
+      ? `返済総額 ${Math.round(sv*12*sy/10000).toLocaleString("ja-JP")} 万円（${sa}〜${sa+sy-1}歳）`
+        + (sa<st ? "。開始年齢より前の分は計算に入りません" : "")
+        + (sa+sy>65 ? "。65歳以降の分は計算に入りません" : "")
+      : "0円＝奨学金なし";
+  }
   ["ev1","ev2","ev3"].forEach(k=>{ $(k+"_v").textContent=$(k).value;
     if(document.activeElement!==$(k+"n")) $(k+"n").value=$(k).value; });
   const k=$("scen").value, S=SCEN[k];
@@ -929,8 +966,10 @@ function render(){
   ].concat(r.idecoYrs? [
     ["iDeCo 開始年齢／年数", `${r.idecoStart}歳／${r.idecoYrs}年`],
     ["iDeCo 所得控除で戻る税金",fmt(r.idecoRefund)+" 万円"]
-  ]:[]).concat([
-  ]).map(([s,v])=>`<div class="stat"><span>${s}</span><strong>${v}</strong></div>`).join("");
+  ]:[]).concat(c.sch>0 && r.schTotal>0 ? [
+    ["奨学金の返済総額（名目）",fmt(r.schTotal)+" 万円"],
+    ["奨学金の返済期間",`${Math.max(r.schFrom,c.start)}〜${Math.min(r.schTo,65)-1}歳`]
+  ]:[]).map(([s,v])=>`<div class="stat"><span>${s}</span><strong>${v}</strong></div>`).join("");
 
   $("fanSub").textContent=`実質ベース（今日の購買力）。濃い帯が25〜75％点、薄い帯が5〜95％点、線が中央値。${c.start}歳から${65+c.ryears}歳まで。65歳以降は取り崩しながら運用する。`;
   drawFan(r.path,r.goal);
@@ -954,7 +993,11 @@ let timer=null;
 function schedule(){
   syncLabels();
   const c=cfg(), INC=incomePath(c.start,c.first,SCEN[c.scen].wage,c.curve);
-  $("monthly").textContent=`${c.start}歳時点で月 ${(Math.round(INC[c.start]*c.net*c.rate/12*100+1e-6)/100).toFixed(2)} 万円`;
+  { const m=Math.round(INC[c.start]*c.net*c.rate/12*100+1e-6)/100, sm=c.sch/10000;
+    const on=c.sch>0 && c.start>=c.schAge && c.start<c.schAge+c.schYrs;
+    $("monthly").textContent=`${c.start}歳時点で月 ${m.toFixed(2)} 万円`
+      + (on ? (sm<=m ? `（うち奨学金 ${sm.toFixed(2)} 万円、積立 ${(m-sm).toFixed(2)} 万円）`
+                     : `（奨学金 ${sm.toFixed(2)} 万円に足りず、差額は貯蓄から）`) : ""); }
   $("out").classList.add("busy");
   clearTimeout(timer);
   timer=setTimeout(()=>{render();$("out").classList.remove("busy");},60);
@@ -964,6 +1007,10 @@ ids.forEach(i=>$(i).addEventListener("input",schedule));
 ["ev1","ev2","ev3"].forEach(k=>$(k+"n").addEventListener("input",()=>{
   const v=+$(k+"n").value; if(isNaN(v)) return;
   $(k).value=Math.min(+$(k).max,Math.max(0,v)); schedule(); }));
+$("sch").addEventListener("input",()=>{ $("schn").value=$("sch").value; schedule(); });
+$("schn").addEventListener("input",()=>{
+  const v=+$("schn").value; if(isNaN(v)) return;
+  $("sch").value=Math.min(+$("sch").max,Math.max(0,v)); schedule(); });
 ["port","scen","nisa","ev","fat","winters","incrisk","ideco","idecoded","cmode","rule","reteq","guard","curve","kids","wagelink"].forEach(i=>$(i).addEventListener("change",schedule));
 
 $("solve").addEventListener("click",()=>{
